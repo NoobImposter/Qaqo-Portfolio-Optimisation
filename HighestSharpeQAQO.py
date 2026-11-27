@@ -1,5 +1,18 @@
+"""
+Portfolio Optimization with QAOA - asset selection on PSX data.
 
+Pipeline (after Min et al., "Portfolio Optimization with QAOA"):
+  prices -> daily LOG returns -> mu, Sigma -> QUBO -> exact solver + QAOA (reps=3, COBYLA)
+For each budget B = 1..n, QAOA proposes a portfolio; the candidates are then ranked by Sharpe ratio.
 
+Usage:
+  python HighestSharpeQAQO.py --csv data.csv --rf 0.07
+  python HighestSharpeQAQO.py --demo                      # synthetic data, to test the setup
+
+Accepted CSV layouts (auto-detected):
+  1) Wide : Date, ABOT, MERIT, TREEET, THALL      (one price column per asset)
+  2) Long : Date, Ticker, Close
+"""
 import argparse
 import itertools
 
@@ -15,7 +28,7 @@ from qiskit_optimization.algorithms import MinimumEigenOptimizer
 
 
 # --------------------------------------------------------------------------
-# 1. Data loading (replaces yfinance)
+# 1. Data loading
 # --------------------------------------------------------------------------
 def load_prices(path, date_col="Date", ticker_col="Ticker", price_col="Close"):
     # sep=None sniffs the delimiter (comma or tab); dates like "Oct 9, 2020" are fine if quoted
@@ -60,17 +73,17 @@ def make_demo_prices(n_assets=4, n_days=1500, seed=0):
 
 
 # --------------------------------------------------------------------------
-# 2. Returns, mu, Sigma  (Eq. 1 and 2)
+# 2. Returns, mu, Sigma
 # --------------------------------------------------------------------------
 def compute_stats(prices):
-    returns =  np.log(prices / prices.shift(1)).dropna()         # R_ij = (P_ij - P_i(j-1)) / P_i(j-1)
-    mu = returns.mean().values                      # expected daily return per asset
-    sigma = returns.cov().values                    # covariance matrix
+    returns = np.log(prices / prices.shift(1)).dropna()   # R_ij = ln(P_ij / P_i(j-1))
+    mu = returns.mean().values                            # expected daily log return per asset
+    sigma = returns.cov().values                          # covariance matrix
     return returns, mu, sigma
 
 
 # --------------------------------------------------------------------------
-# 3. QUBO (Eq. 3):  min  -mu^T x + q x^T Sigma x + lambda (sum x - B)^2
+# 3. QUBO:  min  -mu^T x + q x^T Sigma x + lambda (sum x - B)^2
 # --------------------------------------------------------------------------
 def build_qubo(mu, sigma, q, budget, penalty):
     n = len(mu)
@@ -87,23 +100,9 @@ def build_qubo(mu, sigma, q, budget, penalty):
     return qp
 
 
-def objective(x, mu, sigma, q, budget, penalty):
-    x = np.asarray(x, dtype=float)
-    return float(-mu @ x + q * x @ sigma @ x + penalty * (x.sum() - budget) ** 2)
-
-
 # --------------------------------------------------------------------------
 # 4. Solvers
 # --------------------------------------------------------------------------
-def brute_force(mu, sigma, q, budget, penalty):
-    best_x, best_val = None, np.inf
-    for bits in itertools.product([0, 1], repeat=len(mu)):
-        val = objective(bits, mu, sigma, q, budget, penalty)
-        if val < best_val:
-            best_x, best_val = bits, val
-    return list(best_x), best_val
-
-
 def solve_classical(qp):
     res = MinimumEigenOptimizer(NumPyMinimumEigensolver()).solve(qp)
     return [int(v) for v in res.x], res.fval
@@ -120,7 +119,7 @@ def solve_qaoa(qp, reps=3, shots=1000, seed=42, maxiter=200):
 # --------------------------------------------------------------------------
 # 5. Sharpe ratio (equal weights across selected assets, annualised)
 # --------------------------------------------------------------------------
-def sharpe_stats(x, mu, sigma, rf_annual=0.12, periods=252):
+def sharpe_stats(x, mu, sigma, rf_annual=0.07, periods=252):
     x = np.asarray(x, dtype=float)
     if x.sum() == 0:
         return -np.inf, 0.0, 0.0
@@ -143,8 +142,8 @@ def main():
     ap.add_argument("--budget", type=int, default=2, help="B, used when --no-sweep is set")
     ap.add_argument("--no-sweep", action="store_true",
                     help="only run QAOA for --budget instead of every size 1..n")
-    ap.add_argument("--rf", type=float, default=0.0,
-                    help="annual risk-free rate for Sharpe, e.g. 0.05 for 5%%")
+    ap.add_argument("--rf", type=float, default=0.07,
+                    help="annual risk-free rate for Sharpe, e.g. 0.07 for 7%%")
     ap.add_argument("--q", type=float, default=0.5, help="risk aversion")
     ap.add_argument("--penalty", type=float, default=None, help="lambda (default auto)")
     ap.add_argument("--reps", type=int, default=3)
@@ -178,19 +177,17 @@ def main():
 
     # --- QAOA for each budget, collect every distinct portfolio it returns ---
     candidates = {}   # portfolio tuple -> (sharpe, ret, vol)
-    per_budget = []
     for B in budgets:
         qp = build_qubo(mu, sigma, args.q, B, penalty)
         exact_x, _ = solve_classical(qp)
         found = []
         for r in range(args.runs):
-            x, val = solve_qaoa(qp, reps=args.reps, shots=args.shots, seed=r)
+            x, _ = solve_qaoa(qp, reps=args.reps, shots=args.shots, seed=r)
             found.append(tuple(x))
         for s in set(found):
             candidates[s] = sharpe_stats(s, mu, sigma, args.rf)
         best_here = max(set(found), key=lambda s: candidates[s][0])
         hit = np.mean([list(s) == exact_x for s in found])
-        per_budget.append((B, best_here, exact_x, hit))
         print(f"  B={B}: QAOA best {list(best_here)} {names(best_here)} "
               f"| matches exact MV solver in {hit:.0%} of {args.runs} runs")
 
