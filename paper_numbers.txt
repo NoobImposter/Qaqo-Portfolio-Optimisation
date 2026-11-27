@@ -1,0 +1,40 @@
+PERIOD 2014-01-01 to 2020-10-09 | returns: 1627 | rf: 7.00%
+RF_DAILY 0.000277777778
+
+TABLE I  mean daily log return
+  ABOT    0.000400489175   annual(x252) 10.09%
+  MERIT   -0.000068740885   annual(x252) -1.73%
+  TREEET  -0.000998838552   annual(x252) -25.17%
+  THALL   0.000681150286   annual(x252) 17.16%
+
+TABLE II covariance (x1e-5)
+                ABOT     MERIT    TREEET     THALL
+  ABOT         40.26      1.98      1.85      1.54
+  MERIT         1.98     82.42     13.38      2.62
+  TREEET        1.85     13.38     76.25      2.40
+  THALL         1.54      2.62      2.40     42.21
+
+annual vol per asset: {'ABOT': '31.85%', 'MERIT': '45.57%', 'TREEET': '43.83%', 'THALL': '32.61%'}
+
+TABLE IV  all equal-weight portfolios, ranked by Sharpe
+  ['THALL']                                 Sharpe   0.312 | return  17.16% | vol 32.61%
+  ['ABOT', 'THALL']                         Sharpe   0.286 | return  13.63% | vol 23.22%
+  ['ABOT']                                  Sharpe   0.097 | return  10.09% | vol 31.85%
+  ['ABOT', 'MERIT', 'THALL']                Sharpe   0.068 | return   8.51% | vol 22.27%
+  ['MERIT', 'THALL']                        Sharpe   0.025 | return   7.72% | vol 28.60%
+  ['ABOT', 'MERIT']                         Sharpe  -0.100 | return   4.18% | vol 28.25%
+  ['MERIT']                                 Sharpe  -0.192 | return  -1.73% | vol 45.57%
+  ['ABOT', 'TREEET', 'THALL']               Sharpe  -0.289 | return   0.70% | vol 21.84%
+  ['ABOT', 'MERIT', 'TREEET', 'THALL']      Sharpe  -0.324 | return   0.09% | vol 21.32%
+  ['TREEET', 'THALL']                       Sharpe  -0.395 | return  -4.00% | vol 27.87%
+  ['MERIT', 'TREEET', 'THALL']              Sharpe  -0.397 | return  -3.25% | vol 25.80%
+  ['ABOT', 'MERIT', 'TREEET']               Sharpe  -0.493 | return  -5.60% | vol 25.56%
+  ['ABOT', 'TREEET']                        Sharpe  -0.528 | return  -7.54% | vol 27.52%
+  ['MERIT', 'TREEET']                       Sharpe  -0.598 | return -13.45% | vol 34.18%
+  ['TREEET']                                Sharpe  -0.734 | return -25.17% | vol 43.83%
+
+BENCHMARKS
+  tangency (long-only SLSQP)  w=[0.2212 0.     0.     0.7788]  Sharpe 0.323 | return 15.60% | vol 26.61%
+  grid optimum (step 25%)  w=[0.25 0.   0.   0.75]  Sharpe 0.323 | return 15.40% | vol 26.01%
+  best of 500 random (seed 0)  w=[0.373  0.0072 0.0504 0.5694]  Sharpe 0.232 | return 12.26% | vol 22.67%
+  allocation of 100,000: ABOT 37,301, MERIT 723, TREEET 5,040, THALL 56,936
