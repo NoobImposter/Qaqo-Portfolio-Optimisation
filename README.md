@@ -58,4 +58,4 @@ Four assets chosen without a formal criterion, price returns only (no dividends)
 
 ## Contact
 
-Muhammad Ali, l235565@lhr.nu.edu.pk
+Muhammad Ali, l235565@lhr.nu.edu.pk# Qaqo-Portfolio-Optimisation
